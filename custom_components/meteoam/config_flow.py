@@ -12,8 +12,10 @@ from homeassistant.data_entry_flow import FlowResult
 
 from .const import (
     CONF_TRACK_HOME,
+    CONF_UPDATE_INTERVAL,
     DEFAULT_HOME_LATITUDE,
     DEFAULT_HOME_LONGITUDE,
+    DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
     HOME_LOCATION_NAME,
 )
@@ -37,17 +39,25 @@ def _get_data_schema(
     hass: HomeAssistant, config_entry: config_entries.ConfigEntry | None = None
 ) -> vol.Schema:
     """Get a schema with default values."""
+    current_interval = DEFAULT_UPDATE_INTERVAL
+    if config_entry is not None:
+        current_interval = config_entry.data.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL)
+
     # If tracking home or no config entry is passed in, default value come from Home location
     if config_entry is None or config_entry.data.get(CONF_TRACK_HOME, False):
-        return vol.Schema(
-            {
-                vol.Required(CONF_NAME, default=HOME_LOCATION_NAME): str,
-                vol.Required(CONF_LATITUDE, default=hass.config.latitude): cv.latitude,
-                vol.Required(
-                    CONF_LONGITUDE, default=hass.config.longitude
-                ): cv.longitude,
-            }
-        )
+        schema = {
+            vol.Required(CONF_NAME, default=HOME_LOCATION_NAME): str,
+            vol.Required(CONF_LATITUDE, default=hass.config.latitude): cv.latitude,
+            vol.Required(
+                CONF_LONGITUDE, default=hass.config.longitude
+            ): cv.longitude,
+        }
+        if config_entry is not None:
+            schema[vol.Optional(CONF_UPDATE_INTERVAL, default=current_interval)] = vol.All(
+                vol.Coerce(int), vol.Range(min=30, max=1440)
+            )
+        return vol.Schema(schema)
+
     # Not tracking home, default values come from config entry
     return vol.Schema(
         {
@@ -58,6 +68,9 @@ def _get_data_schema(
             vol.Required(
                 CONF_LONGITUDE, default=config_entry.data.get(CONF_LONGITUDE)
             ): cv.longitude,
+            vol.Optional(CONF_UPDATE_INTERVAL, default=current_interval): vol.All(
+                vol.Coerce(int), vol.Range(min=30, max=1440)
+            ),
         }
     )
 

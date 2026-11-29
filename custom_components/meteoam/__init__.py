@@ -24,8 +24,10 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_TRACK_HOME,
+    CONF_UPDATE_INTERVAL,
     DEFAULT_HOME_LATITUDE,
     DEFAULT_HOME_LONGITUDE,
+    DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
 )
 
@@ -100,7 +102,11 @@ class MeteoAMDataUpdateCoordinator(DataUpdateCoordinator["MeteoAMWeatherData"]):
         self.weather = MeteoAMWeatherData(hass, config_entry.data)
         self.weather.set_coordinates()
 
-        update_interval = timedelta(minutes=randrange(55, 65))
+        interval_minutes = config_entry.data.get(
+            CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL
+        )
+        jitter = randrange(-5, 6) if interval_minutes >= 30 else 0
+        update_interval = timedelta(minutes=max(15, interval_minutes + jitter))
 
         super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=update_interval)
 
@@ -173,11 +179,16 @@ class MeteoAMWeatherData:
                 lon=self._coordinates["lon"],
             )
         )
+        headers = {
+            "User-Agent": "HomeAssistant-MeteoAM/1.0",
+            "Accept": "application/json",
+        }
         resp = await self._weather_data.get(
             URL.format(
                 lat=self._coordinates["lat"],
                 lon=self._coordinates["lon"],
             ),
+            headers=headers,
             timeout=60,
         )
         if not resp or resp.status != 200:
